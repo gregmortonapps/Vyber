@@ -1,0 +1,9 @@
+{
+  "name": "mortonapps-locked-wrangler",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The one locked wrangler toolchain for MortonApps deploy scripts. Install only through tools/wrangler/wr.sh; see README.md.",
+  "dependencies": {
+    "wrangler": "4.124.0"
+  }
+}

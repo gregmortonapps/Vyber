@@ -23,16 +23,19 @@
 # changes. Only web/ is published. The app's backend (telemetry, stats,
 # downloads, issues) is a different Worker, `vyber-proxy`, in cloudflare-worker/
 # (deploy command in its wrangler.toml).
-# Override the wrangler pin for one run: WRANGLER=wrangler@x.y.z ./deploy.sh
+# wrangler: the locked toolchain in tools/wrangler/ (see its README).
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="web"
-WRANGLER="${WRANGLER:-wrangler@4.124.0}"
-BIZ_ACCOUNT_ID="2188c49e0e996a3542239668d9fcc8e7"
+# ⛔ LOCKED WRANGLER (fleet plan 17t-f4, 2026-12-05): wrangler runs only through
+# tools/wrangler/wr.sh (version from its package-lock.json, npm ci --ignore-scripts,
+# empty environment plus the business token and account id; the credentials file is
+# never sourced and the token never sits on a command line). No npx, no override.
+WR="$(pwd)/tools/wrangler/wr.sh"
 CRED="$HOME/.mortoncc-onboarding/credentials"
-BIZ_TOKEN="$(grep -vE '^\s*#' "$CRED" | grep -oP '^CLOUDFLARE_API_TOKEN=["'\'']?\K[^"'\'' ]+' | head -1 || true)"
-[ -n "$BIZ_TOKEN" ] || { echo "✗ no CLOUDFLARE_API_TOKEN line in $CRED (the business token)"; exit 1; }
+# Fail before anything is committed if the token line is missing (wr.sh reads the value).
+grep -qE '^(export +)?CLOUDFLARE_API_TOKEN=' "$CRED" 2>/dev/null || { echo "✗ no CLOUDFLARE_API_TOKEN line in $CRED (the business token)"; exit 1; }
 V="$(date -u +%Y%m%d%H%M%S)"
 
 STAMP_ROOT="$ROOT" STAMP_V="$V" node <<'NODE'
@@ -70,7 +73,7 @@ else
 fi
 git pull --rebase --autostash origin main >/dev/null 2>&1 || true
 
-( cd site-worker && CLOUDFLARE_API_TOKEN="$BIZ_TOKEN" CLOUDFLARE_ACCOUNT_ID="$BIZ_ACCOUNT_ID" npx -y "$WRANGLER" deploy )
+( cd site-worker && "$WR" --as biz -- deploy --env-file /dev/null )
 
 git push origin main
 echo "✓ vyber.mortonapps.com deployed to Worker vyber-website (business) and pushed (assets ?v=${V})."
