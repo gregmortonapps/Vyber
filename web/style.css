@@ -746,3 +746,9 @@ footer {
         align-items: center;
     }
 }
+
+.download .download-note {
+    max-width: 520px;
+    margin: 1.5rem auto 0;
+    font-size: 0.9rem;
+}
