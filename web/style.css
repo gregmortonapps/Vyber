@@ -140,7 +140,7 @@ nav .nav-links a:hover {
     padding: 4rem 2rem;
     background:
         linear-gradient(180deg, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.8) 50%, var(--bg-primary) 100%),
-        url('images/vyber_background.png') center center / cover no-repeat;
+        url('images/vyber-background.webp') center center / cover no-repeat;
 }
 
 .hero-content {
@@ -150,6 +150,7 @@ nav .nav-links a:hover {
 .hero-logo {
     width: 480px;
     max-width: 85vw;
+    height: auto;
     margin-bottom: 0;
     transform: translateY(-20px);
     filter: drop-shadow(0 0 40px var(--accent-glow));
@@ -313,11 +314,18 @@ nav .nav-links a:hover {
 
 .app-screenshot {
     width: 100%;
+    height: auto;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     transition: border-color 0.3s, box-shadow 0.3s;
     cursor: pointer;
+}
+
+.app-screenshot:focus-visible,
+.nav-toggle:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
 }
 
 .app-screenshot:hover {

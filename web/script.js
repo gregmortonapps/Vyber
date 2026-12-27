@@ -4,12 +4,13 @@ const navLinks = document.querySelector('.nav-links');
 if (navToggle && navLinks) {
     navToggle.addEventListener('click', () => {
         navToggle.classList.toggle('active');
-        navLinks.classList.toggle('open');
+        navToggle.setAttribute('aria-expanded', String(navLinks.classList.toggle('open')));
     });
     // Close menu when a link is clicked
     navLinks.querySelectorAll('a').forEach(link => {
         link.addEventListener('click', () => {
             navToggle.classList.remove('active');
+            navToggle.setAttribute('aria-expanded', 'false');
             navLinks.classList.remove('open');
         });
     });
@@ -18,8 +19,11 @@ if (navToggle && navLinks) {
 // Smooth scrolling for navigation links
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
+        const id = this.getAttribute('href');
+        // The logo links to plain "#" (top of page), which is not a valid selector.
+        if (id === '#') { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        const target = document.querySelector(id);
         e.preventDefault();
-        const target = document.querySelector(this.getAttribute('href'));
         if (target) {
             target.scrollIntoView({
                 behavior: 'smooth',
@@ -65,9 +69,16 @@ if (!document.getElementById('dl-toast-style')) {
 // Screenshot lightbox
 const screenshot = document.querySelector('.app-screenshot');
 if (screenshot) {
+    screenshot.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); screenshot.click(); }
+    });
     screenshot.addEventListener('click', function () {
         const overlay = document.createElement('div');
         overlay.className = 'screenshot-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Screenshot. Press Escape or click to close.');
+        overlay.tabIndex = -1;
         const img = document.createElement('img');
         img.src = this.src;
         img.alt = this.alt;
@@ -75,9 +86,16 @@ if (screenshot) {
         document.body.appendChild(overlay);
         // Trigger transition
         requestAnimationFrame(() => overlay.classList.add('active'));
-        overlay.addEventListener('click', () => {
+        overlay.focus();
+        const close = () => {
             overlay.classList.remove('active');
-            overlay.addEventListener('transitionend', () => overlay.remove());
+            setTimeout(() => overlay.remove(), 300); // after the 0.25s fade; never relies on transitionend
+            screenshot.focus({ preventScroll: true });
+        };
+        overlay.addEventListener('click', close);
+        overlay.addEventListener('keydown', e => {
+            if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); }
+            if (e.key === 'Tab') e.preventDefault();
         });
     });
 }
