@@ -52,6 +52,11 @@ h1, h2 {
     text-wrap: balance;
 }
 
+.skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 300; padding: 0.6rem 1rem; background: #fff; color: #111; font-weight: 600; border-radius: 4px; text-decoration: none; }
+.skip-link:focus { top: 0.5rem; }
+#main { outline: none; }
+main#main, div#main { scroll-margin-top: 80px; }
+
 /* ===== Navigation ===== */
 nav {
     display: flex;
@@ -572,12 +577,16 @@ nav .nav-links a:hover {
     margin-bottom: 0.25rem;
 }
 
-.policy-block a {
-    color: var(--accent);
+.policy-block a,
+.step p a {
+    color: #ff5c5c;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
-.policy-block a:hover {
-    color: var(--accent-hover);
+.policy-block a:hover,
+.step p a:hover {
+    color: #ff8080;
     text-decoration: underline;
 }
 

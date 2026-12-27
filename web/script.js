@@ -29,6 +29,7 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
                 behavior: 'smooth',
                 block: 'start'
             });
+            if (this.classList.contains('skip-link')) target.focus({ preventScroll: true });
         }
     });
 });
