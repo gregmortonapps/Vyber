@@ -61,8 +61,10 @@ function stripLogs(text) {
 function redactUsernames(text) {
   // Any drive, any letter case, single or doubled slashes, / or \. A name can hold spaces,
   // commas or an apostrophe, so take everything up to the next slash; with no slash after
-  // it (a path that ends at the name), stop at a quote, bracket, comma or the line's end.
-  return text.replace(/([\\/]{1,4}users[\\/]{1,4})(?:[^\\/:*?"<>|`\r\n]{1,64}(?=[\\/])|[^\\/:*?"'<>|()\[\],;`\r\n]{1,64})/gi,
+  // it (a path that ends at the name), stop at a quote, bracket,
+  // comma, the line's end or 20 characters (the longest Windows username), so the rest of
+  // the person's sentence survives.
+  return text.replace(/([\\/]{1,4}users[\\/]{1,4}|\busers\\{1,4})(?:[^\\/:*?"<>|`\r\n]{1,64}(?=[\\/])|[^\\/:*?"'<>|()\[\],;`\r\n]{1,20})/gi,
     (m, lead) => m.endsWith('[REDACTED]') ? m : lead + '[REDACTED]');
 }
 
