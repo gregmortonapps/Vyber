@@ -40,6 +40,32 @@ const ISSUE_RATE_WINDOW = 3600;    // 1 hour in seconds
 const ISSUE_MAX_BYTES = 65536;     // a bug report body is a few KB
 const ALLOWED_ISSUE_LABELS = ['bug', 'user-reported']; // what older app versions sent
 
+// Bug reports are PUBLIC GitHub issues (Greg, 2026-12-27). Shipped versions (Vapor up
+// to 1.0.0, Vyber up to 1.0.0) tick "Include recent logs" by default and show no
+// preview, and those logs can hold window titles, app, game or sound names. So the log
+// section is cut here, before anything reaches GitHub, and is never stored or logged.
+// A version that shows the exact text first sends "previewed": true and keeps its logs.
+// The Windows username is removed from the whole report either way.
+const LOGS_REMOVED_NOTE = '\n_Recent logs were removed before posting, to protect privacy._\n';
+function stripLogs(text) {
+  // Every shipped format: "## Recent Logs", then <details> with a "...logs..." summary.
+  // Either mark alone is enough. Cut from the first one to the app's own footer (the
+  // LAST one, since a log line could contain anything), or to the end if it's missing.
+  const marks = [/^[ \t]*#{1,6}[ \t]*recent logs\b/im, /<details>\s*<summary>[^<]{0,80}\blogs?\b/i]
+    .map(re => text.search(re)).filter(i => i >= 0);
+  if (!marks.length) return text;
+  const start = Math.min(...marks);
+  const footer = text.lastIndexOf('\n---\n*Submitted via');
+  return text.slice(0, start) + LOGS_REMOVED_NOTE + (footer > start ? text.slice(footer) : '');
+}
+function redactUsernames(text) {
+  // Any drive, any letter case, single or doubled slashes, / or \. A name can hold spaces,
+  // commas or an apostrophe, so take everything up to the next slash; with no slash after
+  // it (a path that ends at the name), stop at a quote, bracket, comma or the line's end.
+  return text.replace(/([\\/]{1,4}users[\\/]{1,4})(?:[^\\/:*?"<>|`\r\n]{1,64}(?=[\\/])|[^\\/:*?"'<>|()\[\],;`\r\n]{1,64})/gi,
+    (m, lead) => m.endsWith('[REDACTED]') ? m : lead + '[REDACTED]');
+}
+
 function matchRepoRoute(method, pathname) {
   const m = REPO_PATH_RE.exec(pathname);
   if (!m) return null;
@@ -97,7 +123,8 @@ async function handleRequest(request) {
     });
 
     // --- Check Cloudflare Cache first ---
-    const cacheKey = new Request(url.toString(), request);
+    // Always a plain GET key: the Cache API refuses to store a HEAD request.
+    const cacheKey = new Request(url.toString());
     const cache = caches.default;
     let cachedResponse = await cache.match(cacheKey);
     if (cachedResponse) {
@@ -351,10 +378,10 @@ async function handleRequest(request) {
       if (!report || typeof report.title !== 'string' || typeof report.body !== 'string' || !report.title.trim()) {
         return new Response('Bad Request', { status: 400 });
       }
-      const cleanTitle = report.title.slice(0, 200);
+      const cleanTitle = redactUsernames(report.title).slice(0, 200);
       const outReport = {
         title: /^\[Bug Report\]/.test(cleanTitle) ? cleanTitle : '[Bug Report] ' + cleanTitle,
-        body: report.body,
+        body: redactUsernames(report.previewed === true ? report.body : stripLogs(report.body)),
       };
       // Some older app versions tag their reports; keep exactly those labels, nothing else.
       if (Array.isArray(report.labels)) {
