@@ -1,0 +1,153 @@
+"""Bug report text and preview, shared by Vapor and Vyber (keep both copies identical).
+
+Reports become public GitHub issues, so three rules hold here:
+  1. Logs are only added when the person ticks the box.
+  2. Names that identify the person or the PC are removed from logs.
+  3. The person sees the exact text, and can edit it, before anything is sent.
+"""
+
+import json
+import os
+import re
+
+MAX_LOG_LINES = 250
+MAX_BODY_BYTES = 60000  # the report service accepts 64 KB in all
+
+_USER_PATH = re.compile(
+    r"""([\\/]{1,4}users[\\/]{1,4}|\busers\\{1,4})"""
+    r"""(?:[^\\/:*?"<>|`\r\n]{1,64}(?=[\\/])|[^\\/:*?"'<>|()\[\],;`\r\n]{1,20})""",
+    re.IGNORECASE)
+_EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
+
+
+def redact_paths(text):
+    """Remove the account name from Windows user folders (C:\\Users\\<name>\\...)."""
+    return _USER_PATH.sub(lambda m: m.group(1) + "[REDACTED]", text)
+
+
+def redact_logs(text, names=None):
+    """Remove user folders, email addresses, and the account and PC names."""
+    text = _EMAIL.sub("[REDACTED]", redact_paths(text))
+    if names is None:
+        names = [os.environ.get("USERNAME"), os.path.basename(os.path.expanduser("~")),
+                 os.environ.get("COMPUTERNAME")]
+    for name in sorted({n.strip() for n in names if n and len(n.strip()) >= 3},
+                       key=len, reverse=True):
+        text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", "[REDACTED]", text,
+                      flags=re.IGNORECASE)
+    return text
+
+
+def read_recent_logs(log_path, names=None):
+    """Return the last lines of the log, cleaned, or None when there is nothing to add."""
+    if not os.path.exists(log_path):
+        return None
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+        text = "".join(f.readlines()[-MAX_LOG_LINES:]).strip()
+    return redact_logs(text, names).replace("```", "'''") or None
+
+
+def body_bytes(body):
+    return len(json.dumps(body).encode("utf-8"))
+
+
+def build_body(app_name, description, system_info=None, logs=None):
+    """Put the report together. The oldest log lines are dropped if it would be too long."""
+    log_lines = logs.split("\n") if logs else []
+    while True:
+        parts = ["## Description", redact_paths(description)]
+        if system_info:
+            parts += ["\n## System Information", system_info]
+        if log_lines:
+            parts += ["\n## Recent Logs", "<details>",
+                      f"<summary>Click to expand logs (last {len(log_lines)} lines)</summary>",
+                      "", "```", *log_lines, "```", "</details>"]
+        parts += ["\n---", f"*Submitted via {app_name}*"]
+        body = "\n".join(parts)
+        if body_bytes(body) <= MAX_BODY_BYTES or not log_lines:
+            return body
+        log_lines = log_lines[max(1, len(log_lines) // 10):]
+
+
+def show_preview(parent, app_name, title, body, icon_path=None, on_shown=None):
+    """Show the exact report before it is posted.
+
+    Returns the text to post (with the person's edits), or None if they cancelled.
+    """
+    import tkinter as tk
+    import customtkinter as ctk
+
+    result = [None]
+    had_grab = parent.grab_current()
+
+    dialog = tk.Toplevel(parent)
+    dialog.withdraw()
+    dialog.configure(bg="#2b2b2b")
+    dialog.title(f"{app_name} - Check your report")
+    if icon_path and os.path.exists(icon_path):
+        try:
+            dialog.iconbitmap(icon_path)
+        except Exception:
+            pass
+
+    outer = ctk.CTkFrame(dialog, fg_color="#2b2b2b", corner_radius=0)
+    outer.pack(fill="both", expand=True)
+
+    ctk.CTkLabel(outer, text="Check your report before you post it",
+                 font=("Calibri", 21, "bold")).pack(pady=(18, 4))
+    ctk.CTkLabel(outer, font=("Calibri", 14), text_color="orange", wraplength=580,
+                 text="This will be public on GitHub, where anyone can read it.").pack()
+    ctk.CTkLabel(outer, font=("Calibri", 13), text_color="gray70", wraplength=580,
+                 text="Below is everything that gets posted. "
+                      "Change or delete anything you don't want to share.").pack(pady=(2, 10))
+    ctk.CTkLabel(outer, text=f"Title: {title}", font=("Calibri", 14, "bold"),
+                 wraplength=580, justify="left").pack(anchor="w", padx=20, pady=(0, 6))
+
+    # Buttons first, so a small screen shrinks the text box and never hides them
+    status = ctk.CTkLabel(outer, text="", font=("Calibri", 13), text_color="#ff6b6b")
+    buttons = ctk.CTkFrame(outer, fg_color="transparent")
+    buttons.pack(side="bottom", pady=(4, 18))
+    status.pack(side="bottom")
+
+    box = ctk.CTkTextbox(outer, wrap="word", font=("Consolas", 12))
+    box.pack(fill="both", expand=True, padx=20)
+    box.insert("1.0", body)
+
+    def post():
+        text = box.get("1.0", "end-1c").strip()
+        if not text:
+            status.configure(text="The report is empty.")
+        elif body_bytes(text) > MAX_BODY_BYTES:
+            status.configure(text="This report is too long. Please delete some of it.")
+        else:
+            result[0] = text
+            dialog.destroy()
+
+    ctk.CTkButton(buttons, text="Cancel", width=150, height=36, corner_radius=10,
+                  fg_color="#6c757d", hover_color="#5a6268", font=("Calibri", 16),
+                  command=dialog.destroy).pack(side="left", padx=12)
+    ctk.CTkButton(buttons, text="Post Publicly", width=150, height=36, corner_radius=10,
+                  fg_color="#2563eb", hover_color="#1d4ed8", font=("Calibri", 16),
+                  command=post).pack(side="left", padx=12)
+
+    height = min(640, dialog.winfo_screenheight() - 120)
+    x = (dialog.winfo_screenwidth() - 640) // 2
+    y = max(0, (dialog.winfo_screenheight() - height) // 2 - 20)
+    dialog.geometry(f"640x{height}+{x}+{y}")
+    dialog.minsize(520, 380)
+    dialog.transient(parent)
+    dialog.bind("<Escape>", lambda _e: dialog.destroy())
+    dialog.update()
+    dialog.deiconify()
+    if on_shown:
+        on_shown(dialog)
+    dialog.lift()
+    dialog.focus_force()
+    dialog.grab_set()
+    dialog.wait_window()
+    if had_grab is not None:
+        try:
+            had_grab.grab_set()
+        except Exception:
+            pass
+    return result[0]

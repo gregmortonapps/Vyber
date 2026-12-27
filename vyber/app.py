@@ -34,6 +34,7 @@ def _set_dark_title_bar(window):
         pass
 
 from vyber import IMAGES_DIR
+from vyber.bug_report import build_body, read_recent_logs, redact_paths, show_preview
 from vyber.config import Config
 from vyber.audio_engine import AudioEngine
 from vyber.virtual_cable import VirtualCableManager
@@ -43,6 +44,7 @@ from vyber.ui.main_window import MainWindow
 from vyber.ui.settings_dialog import SettingsDialog
 from vyber import vb_cable_installer
 from vyber.tray_manager import TrayManager
+from vyber import telemetry
 from vyber.telemetry import send_telemetry, send_heartbeat
 import updater
 
@@ -56,6 +58,8 @@ class VyberApp:
         self.cable_manager = VirtualCableManager()
         self.sound_manager = SoundManager(self.config)
         self.hotkey_manager = HotkeyManager()
+        telemetry.set_enabled(self.config.get("preferences", "send_statistics",
+                                              default=True))
 
         # Detect VB-CABLE
         self.cable_info = self.cable_manager.detect()
@@ -164,7 +168,7 @@ class VyberApp:
         )
         self._heartbeat_thread.start()
 
-        # Telemetry — record app launch
+        # Usage statistics: record app launch
         send_telemetry("app_start")
 
     def run(self):
@@ -423,11 +427,11 @@ class VyberApp:
         for sound in self.sound_manager.get_sounds(category):
             if sound.name == sound_name:
                 if overlap == "stop" and sound.path in self.audio_engine.get_playing_filepaths():
-                    logger.info("Stopping sound: %s (overlap=stop)", sound_name)
+                    logger.info("Stopping a sound (overlap=stop)")
                     self.audio_engine.stop_sound(sound.path)
                 else:
-                    logger.info("Playing sound: %s [%s] vol=%.0f%%",
-                                sound_name, category, sound.volume * 100)
+                    logger.info("Playing a sound, vol=%.0f%%",
+                                sound.volume * 100)
                     self.audio_engine.play_sound(sound.path, sound.volume)
                 break
 
@@ -459,7 +463,7 @@ class VyberApp:
         for path in paths:
             self.sound_manager.add_sound(category, path)
         if paths:
-            logger.info("Added %d sound(s) to '%s'", len(paths), category)
+            logger.info("Added %d sound(s)", len(paths))
             self._refresh_tab(category)
             self._register_hotkeys()
 
@@ -473,8 +477,7 @@ class VyberApp:
         if folder:
             added = self.sound_manager.add_sounds_from_directory(folder, category)
             if added:
-                logger.info("Added %d sound(s) from folder to '%s'",
-                            len(added), category)
+                logger.info("Added %d sound(s) from a folder", len(added))
                 self._refresh_tab(category)
                 self._register_hotkeys()
 
@@ -515,9 +518,10 @@ class VyberApp:
             self.audio_engine.invalidate_cache(filepath)
             try:
                 os.remove(filepath)
-                logger.info("Deleted file: %s", filepath)
+                logger.info("Deleted a sound file")
             except OSError as e:
-                logger.error("Failed to delete file '%s': %s", filepath, e)
+                logger.error("Failed to delete a sound file: %s",
+                             type(e).__name__)
                 messagebox.showerror("Delete Failed",
                                      f"Could not delete file:\n{e}",
                                      parent=self.root)
@@ -567,9 +571,10 @@ class VyberApp:
 
         try:
             os.rename(filepath, new_filepath)
-            logger.info("Renamed file: %s -> %s", filepath, new_filepath)
+            logger.info("Renamed a sound file")
         except OSError as e:
-            logger.error("Failed to rename file '%s': %s", filepath, e)
+            logger.error("Failed to rename a sound file: %s",
+                         type(e).__name__)
             messagebox.showerror("Rename Failed",
                                  f"Could not rename file:\n{e}",
                                  parent=self.root)
@@ -783,7 +788,7 @@ class VyberApp:
             name = entry.get().strip()
             if name:
                 if self.sound_manager.add_category(name):
-                    logger.info("Added category: %s", name)
+                    logger.info("Added a category")
                     self._refresh_all_tabs()
             dialog.destroy()
 
@@ -806,7 +811,7 @@ class VyberApp:
                                f"Remove category '{name}' and all its sounds?",
                                parent=self.root):
             if self.sound_manager.remove_category(name):
-                logger.info("Removed category: %s", name)
+                logger.info("Removed a category")
                 self._refresh_all_tabs()
 
     def _on_clear_category(self, name: str):
@@ -839,6 +844,8 @@ class VyberApp:
             mic_passthrough=self.audio_engine.mic_passthrough,
             sound_overlap=self.config.get("preferences", "sound_overlap",
                                            default="stop"),
+            send_statistics=self.config.get("preferences", "send_statistics",
+                                            default=True),
             on_save=self._apply_settings,
             on_install_vb_cable=self._start_vb_cable_install,
             icon_path=str(self._ico_path) if self._ico_path.exists() else None,
@@ -1101,7 +1108,8 @@ class VyberApp:
                      font=bold).pack(anchor="center", pady=(8, 2))
         ctk.CTkLabel(
             scroll, font=body, text_color="gray60",
-            text="Your report will be submitted to GitHub Issues.",
+            text="Reports are posted publicly on GitHub. You see the exact\n"
+                 "text first, and nothing is sent until you post it.",
         ).pack(anchor="center", pady=(0, 8))
 
         ctk.CTkLabel(scroll, text="Title (brief summary)",
@@ -1121,11 +1129,12 @@ class VyberApp:
         include_system_var = ctk.BooleanVar(value=True)
         ctk.CTkCheckBox(
             checkbox_frame,
-            text="Include system info (OS, Vyber version)",
+            text="Include system information (Windows, Vyber and Python\n"
+                 "versions, processor type)",
             variable=include_system_var, font=body,
         ).pack(anchor="w", pady=(2, 4))
 
-        include_logs_var = ctk.BooleanVar(value=True)
+        include_logs_var = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
             checkbox_frame,
             text="Include recent logs (last 250 lines)",
@@ -1134,8 +1143,8 @@ class VyberApp:
 
         ctk.CTkLabel(
             scroll, font=ctk.CTkFont(size=11), text_color="gray50",
-            text="Your Windows username is redacted from logs. Other\n"
-                 "folder names in paths may be visible in the report.",
+            text="Logs help find the cause. They can show folder names and your\n"
+                 "audio devices. Your Windows and PC names are removed.",
         ).pack(anchor="center", pady=(0, 6))
 
         status_label = ctk.CTkLabel(scroll, text="", font=body)
@@ -1144,7 +1153,6 @@ class VyberApp:
         submit_time = [0.0]
 
         def _get_system_info():
-            import re as _re
             lines = [
                 f"- **Vyber Version**: {__version__}",
                 f"- **OS**: {platform.system()} {platform.release()} "
@@ -1154,23 +1162,11 @@ class VyberApp:
             ]
             return "\n".join(lines)
 
-        def _get_recent_logs(num_lines=250):
-            """Read the last N lines from the log file, redacting usernames."""
-            import re as _re
+        def _get_recent_logs():
+            """Read the end of the log file, with names removed."""
             from vyber.config import LOG_FILE
-            if not LOG_FILE.exists():
-                return None
             try:
-                with open(LOG_FILE, "r", encoding="utf-8",
-                          errors="replace") as f:
-                    all_lines = f.readlines()
-                recent = all_lines[-num_lines:] if len(all_lines) > num_lines else all_lines
-                text = "".join(recent).strip()
-                # Redact Windows usernames from paths
-                text = _re.sub(
-                    r'(C:[/\\][Uu]sers[/\\])([^/\\]+)([/\\])',
-                    r'\1[REDACTED]\3', text)
-                return text
+                return read_recent_logs(str(LOG_FILE))
             except Exception:
                 return None
 
@@ -1204,26 +1200,21 @@ class VyberApp:
                 _re_enable()
                 return
 
-            body_parts = ["## Description", desc]
-            if include_system_var.get():
-                body_parts.append("\n## System Information")
-                body_parts.append(_get_system_info())
-            if include_logs_var.get():
-                recent_logs = _get_recent_logs(250)
-                if recent_logs:
-                    body_parts.append("\n## Recent Logs")
-                    body_parts.append("<details>")
-                    body_parts.append(
-                        "<summary>Click to expand logs "
-                        "(last 250 lines)</summary>")
-                    body_parts.append("")
-                    body_parts.append("```")
-                    body_parts.append(recent_logs)
-                    body_parts.append("```")
-                    body_parts.append("</details>")
-            body_parts.append("\n---")
-            body_parts.append("*Submitted via Vyber*")
-            issue_body = "\n".join(body_parts)
+            title = redact_paths(title)
+            issue_body = show_preview(
+                dialog, "Vyber", title,
+                build_body("Vyber", desc,
+                           _get_system_info() if include_system_var.get() else None,
+                           _get_recent_logs() if include_logs_var.get() else None),
+                icon_path=str(self._ico_path), on_shown=_set_dark_title_bar)
+            if issue_body is None:
+                try:
+                    status_label.configure(text="Nothing was posted.",
+                                           text_color="gray60")
+                    submit_btn.configure(state="normal", fg_color="#2563eb")
+                except Exception:
+                    pass  # dialog already closed
+                return
 
             status_label.configure(text="Submitting...",
                                    text_color="gray60")
@@ -1248,6 +1239,7 @@ class VyberApp:
                         json={
                             "title": f"[Bug Report] {title}",
                             "body": issue_body,
+                            "previewed": True,
                         },
                         timeout=15,
                     )
@@ -1282,7 +1274,7 @@ class VyberApp:
             threading.Thread(target=_do_submit, daemon=True).start()
 
         submit_btn = ctk.CTkButton(
-            scroll, text="Submit Bug Report", width=180,
+            scroll, text="Preview Report", width=180,
             fg_color="#2563eb", hover_color="#1d4ed8", command=_submit)
         submit_btn.pack(anchor="center", pady=(4, 20))
 
@@ -1443,6 +1435,9 @@ class VyberApp:
         self.config.set("audio", "mic_passthrough", settings["mic_passthrough"])
         self.config.set("hotkeys", "stop_all", settings["stop_all_hotkey"])
         self.config.set("preferences", "sound_overlap", settings["sound_overlap"])
+        self.config.set("preferences", "send_statistics",
+                        settings["send_statistics"])
+        telemetry.set_enabled(settings["send_statistics"])
         self.config.save()
 
         # Reconfigure audio

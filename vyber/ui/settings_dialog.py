@@ -38,6 +38,7 @@ class SettingsDialog(tk.Toplevel):
                  current_stop_hotkey: str,
                  mic_passthrough: bool,
                  sound_overlap: str = "overlap",
+                 send_statistics: bool = True,
                  on_save: Callable[[dict], None] | None = None,
                  on_install_vb_cable: Callable[[], None] | None = None,
                  icon_path: str | None = None):
@@ -70,7 +71,7 @@ class SettingsDialog(tk.Toplevel):
         self._build_ui(
             output_devices, input_devices, cable_installed,
             current_speaker, current_mic, current_stop_hotkey,
-            mic_passthrough, sound_overlap
+            mic_passthrough, sound_overlap, send_statistics
         )
 
         # Force full render while hidden, then center and show
@@ -89,7 +90,7 @@ class SettingsDialog(tk.Toplevel):
 
     def _build_ui(self, output_devices, input_devices, cable_installed,
                   current_speaker, current_mic, current_stop_hotkey,
-                  mic_passthrough, sound_overlap):
+                  mic_passthrough, sound_overlap, send_statistics):
 
         # Scrollable content in case the window is tight
         content = ctk.CTkScrollableFrame(self._outer, fg_color="transparent")
@@ -221,6 +222,23 @@ class SettingsDialog(tk.Toplevel):
             value="stop",
         ).pack(anchor="w", padx=20, pady=2)
 
+        # --- Usage statistics ---
+        ctk.CTkLabel(content, text="Usage Statistics",
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(
+            anchor="w", **pad)
+
+        self.statistics_var = ctk.BooleanVar(value=send_statistics)
+        ctk.CTkCheckBox(
+            content, text="Send usage statistics",
+            variable=self.statistics_var,
+        ).pack(anchor="w", padx=10, pady=(0, 4))
+
+        ctk.CTkLabel(
+            content, text_color="gray", wraplength=420, justify="left",
+            text="Vyber's version, the type of operating system and a random ID. "
+                 "Shows how many people use Vyber.",
+        ).pack(anchor="w", padx=10, pady=(0, 8))
+
         # --- Save / Cancel buttons ---
         btn_frame = ctk.CTkFrame(self._outer, fg_color="transparent")
         btn_frame.pack(fill="x", padx=15, pady=(8, 12))
@@ -268,6 +286,7 @@ class SettingsDialog(tk.Toplevel):
             "mic_passthrough": self.passthrough_var.get(),
             "stop_all_hotkey": self.hotkey_var.get().strip() or "escape",
             "sound_overlap": self.overlap_var.get(),
+            "send_statistics": self.statistics_var.get(),
         }
 
         if self._on_save:

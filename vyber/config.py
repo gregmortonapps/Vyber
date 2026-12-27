@@ -43,7 +43,8 @@ DEFAULT_CONFIG = {
         "mic_passthrough": True
     },
     "preferences": {
-        "sound_overlap": "stop"  # "overlap" or "stop"
+        "sound_overlap": "stop",  # "overlap" or "stop"
+        "send_statistics": True  # usage statistics (see telemetry.py)
     },
     "window": {
         "width": 1100,

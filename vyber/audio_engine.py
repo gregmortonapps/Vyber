@@ -265,7 +265,7 @@ class AudioEngine:
             self._cache[filepath] = clip
             return clip
         except Exception as e:
-            logger.error("Failed to load sound '%s': %s", filepath, e)
+            logger.error("Failed to load a sound: %s", type(e).__name__)
             return None
 
     def play_sound(self, filepath: str, volume: float = 1.0):
