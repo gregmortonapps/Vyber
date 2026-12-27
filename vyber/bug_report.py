@@ -47,6 +47,20 @@ def read_recent_logs(log_path, names=None):
     return redact_logs(text, names).replace("```", "'''") or None
 
 
+def drop_old_log(log_path):
+    """Delete a log written by version 1.0.0, once. It can hold window titles or sound names,
+    which later versions never write. Call before the first line of a run is logged."""
+    marker = str(log_path) + ".v2"
+    try:
+        if not os.path.exists(marker):
+            if os.path.exists(log_path):
+                os.remove(log_path)
+            with open(marker, "w", encoding="utf-8") as f:
+                f.write("Log written by version 1.0.1 or later.\n")
+    except OSError:
+        pass
+
+
 def body_bytes(body):
     return len(json.dumps(body).encode("utf-8"))
 
