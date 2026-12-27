@@ -55,30 +55,31 @@
             <h2>Privacy Policy</h2>
             <div class="policy-content">
                 <div class="policy-block">
-                    <h3>Anonymous Usage Statistics</h3>
-                    <p>Vyber collects anonymous usage statistics to help the developer understand how the application is being used. This data includes:</p>
+                    <h3>Usage Statistics</h3>
+                    <p>Vyber collects usage statistics to help the developer understand how the application is being used. This data includes:</p>
                     <ul>
                         <li>App start and heartbeat events</li>
                         <li>Vyber version number</li>
                         <li>Operating system type (e.g., "Windows")</li>
-                        <li>A hashed hardware identifier (derived from your network adapter, not linked to any personal information)</li>
+                        <li>A scrambled (hashed) identifier made from your network adapter's address, which stays the same each time you use Vyber on that PC</li>
                     </ul>
-                    <p><strong>No personal information is collected.</strong> The names of your sounds, hotkey bindings, and audio settings are never sent.</p>
+                    <p>We use this only to count how many people use Vyber. The statistics do not include your name, the names of your sounds, your hotkeys, or your audio settings. Vyber does not currently have a setting to turn these statistics off.</p>
                 </div>
 
                 <div class="policy-block">
                     <h3>Bug Reports</h3>
-                    <p>Bug reports are only submitted when you explicitly click "Submit Bug Report" in the Help tab. You may optionally include:</p>
+                    <p>Bug reports are only submitted when you click "Submit Bug Report" in the Help window. They are posted to GitHub Issues, where anyone can read them. Vyber does not show a preview before posting. Along with your title and description, a report includes the following unless you uncheck it:</p>
                     <ul>
-                        <li>System information (OS, Vyber version, Python version, architecture)</li>
-                        <li>Recent log data (you can opt out by unchecking "Include recent logs")</li>
+                        <li><strong>System information:</strong> Windows version, Vyber version, Python version, and system architecture</li>
+                        <li><strong>Recent logs:</strong> the last 250 lines of Vyber's log. These can include the names of sounds you played and their categories, the names of your audio devices, hotkeys, and file paths</li>
                     </ul>
-                    <p>Bug reports are submitted to GitHub Issues and are publicly visible. Your Windows username is automatically redacted from logs before submission.</p>
+                    <p>Vyber tries to remove your Windows username from the logs, but it can miss some. Uncheck "Include recent logs" if you don't want to share this information.</p>
                 </div>
 
                 <div class="policy-block">
                     <h3>No Other Data Collection</h3>
-                    <p>Vyber does not collect, store, or transmit any other data. Your sound library, audio device configuration, hotkey bindings, and personal files are never accessed or shared.</p>
+                    <p>Vyber does not send us any other data. When Vyber checks for updates, sends statistics, or sends a bug report, our server receives your IP address. To limit repeated requests, it keeps your IP address for up to an hour after your most recent website download, statistics, or bug report. Our hosting provider, Cloudflare, may also keep it in request logs for up to 7 days. Your IP address is not stored with the statistics or added to the report. If the VB-CABLE audio driver is not installed, Vyber downloads it from VB-Audio's website, which receives your IP address.</p>
+                    <p>Your sound files stay on your PC. Vyber reads your sounds, audio devices and hotkeys to work, and keeps its settings and log on your PC.</p>
                 </div>
             </div>
         </div>
