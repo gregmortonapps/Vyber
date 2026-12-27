@@ -34,7 +34,8 @@ def _set_dark_title_bar(window):
         pass
 
 from vyber import IMAGES_DIR
-from vyber.bug_report import build_body, read_recent_logs, redact_paths, show_preview
+from vyber.bug_report import (
+    TITLE_PREFIX, build_body, read_recent_logs, redact_paths, show_preview)
 from vyber.config import Config
 from vyber.audio_engine import AudioEngine
 from vyber.virtual_cable import VirtualCableManager
@@ -1144,7 +1145,8 @@ class VyberApp:
         ctk.CTkLabel(
             scroll, font=ctk.CTkFont(size=11), text_color="gray50",
             text="Logs help find the cause. They can show folder names and your\n"
-                 "audio devices. Your Windows and PC names are removed.",
+                 "audio devices. Your Windows and PC names are taken\n"
+                 "out where Vyber finds them.",
         ).pack(anchor="center", pady=(0, 6))
 
         status_label = ctk.CTkLabel(scroll, text="", font=body)
@@ -1201,13 +1203,13 @@ class VyberApp:
                 return
 
             title = redact_paths(title)
-            issue_body = show_preview(
+            report = show_preview(
                 dialog, "Vyber", title,
                 build_body("Vyber", desc,
                            _get_system_info() if include_system_var.get() else None,
                            _get_recent_logs() if include_logs_var.get() else None),
                 icon_path=str(self._ico_path), on_shown=_set_dark_title_bar)
-            if issue_body is None:
+            if report is None:
                 try:
                     status_label.configure(text="Nothing was posted.",
                                            text_color="gray60")
@@ -1215,6 +1217,7 @@ class VyberApp:
                 except Exception:
                     pass  # dialog already closed
                 return
+            title, issue_body = report
 
             status_label.configure(text="Submitting...",
                                    text_color="gray60")
@@ -1237,7 +1240,7 @@ class VyberApp:
                             "Content-Type": "application/json",
                         },
                         json={
-                            "title": f"[Bug Report] {title}",
+                            "title": TITLE_PREFIX + title,
                             "body": issue_body,
                             "previewed": True,
                         },
