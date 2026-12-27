@@ -69,8 +69,10 @@ class Config:
                     saved = json.load(f)
                 # Merge saved config over defaults so new keys get defaults
                 self.data = self._deep_merge(DEFAULT_CONFIG, saved)
-            except (json.JSONDecodeError, IOError):
-                self.data = dict(DEFAULT_CONFIG)
+            except (ValueError, OSError):
+                # The person may have turned statistics off, so a damaged file means off
+                self.data = self._deep_merge(
+                    DEFAULT_CONFIG, {"preferences": {"send_statistics": False}})
         else:
             self.data = dict(DEFAULT_CONFIG)
 
